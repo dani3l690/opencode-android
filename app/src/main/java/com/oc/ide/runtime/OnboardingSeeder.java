@@ -64,6 +64,10 @@ public final class OnboardingSeeder {
             File agentsFile = new File(ocConfigDir, "AGENTS.md");
             seedBundledAgentsMd(appContext, agentsFile);
 
+            // 2b. Seed bundled rate-limit fallback config into ~/.opencode/rate-limit-fallback.json
+            //     (only when missing, so a user-edited config is never overwritten).
+            seedRateLimitFallbackJson(appContext, new File(filesDir, ".opencode/rate-limit-fallback.json"));
+
             // 3. Ensure ~/.config/opencode/opencode.json loads AGENTS.md + rules/*.md
             ensureOpenCodeConfigJson(ocConfigDir, agentsFile);
 
@@ -93,6 +97,21 @@ public final class OnboardingSeeder {
             }
         } catch (Exception e) {
             Log.w(TAG, "cannot seed AGENTS.md: " + e.getMessage());
+        }
+    }
+
+    private static void seedRateLimitFallbackJson(Context ctx, File dst) {
+        try {
+            if (dst.isFile() && dst.length() > 0) {
+                return;
+            }
+            mkdirsQuiet(dst.getParentFile());
+            try (InputStream in = ctx.getAssets().open(RuntimePaths.SEED_ASSET + "/rate-limit-fallback.json")) {
+                String raw = IoUtil.readAll(in, "UTF-8");
+                AtomicFileWriter.writeText(dst, raw);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "cannot seed rate-limit-fallback.json: " + e.getMessage());
         }
     }
 
@@ -148,6 +167,19 @@ public final class OnboardingSeeder {
             }
             if (!jsonArrayContains(skillPaths, skillsDirPath)) {
                 skillPaths.put(skillsDirPath);
+                dirty = true;
+            }
+            // 3b. Ensure the automatic model-fallback plugin is registered
+            //     (pre-seeded build: switches models on rate limit without losing the session).
+            final String fallbackPlugin = "@azumag/opencode-rate-limit-fallback@2.1.0";
+            JSONArray plugins = root.optJSONArray("plugins");
+            if (plugins == null) {
+                plugins = new JSONArray();
+                root.put("plugins", plugins);
+                dirty = true;
+            }
+            if (!jsonArrayContains(plugins, fallbackPlugin)) {
+                plugins.put(fallbackPlugin);
                 dirty = true;
             }
             if (dirty || !cfgFile.isFile()) {
