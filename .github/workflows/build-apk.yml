@@ -25,7 +25,9 @@ jobs:
           BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
           echo "Using build-tools: $BUILD_TOOLS"
           echo "$BUILD_TOOLS" >> "$GITHUB_PATH"
-          command -v aapt && command -v zipalign && command -v apksigner
+
+      - name: Verify Android tools
+        run: command -v aapt && command -v zipalign && command -v apksigner && java -version
 
       - name: Build APK
         run: bash build.sh
